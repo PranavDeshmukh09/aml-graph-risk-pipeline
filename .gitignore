@@ -1,0 +1,25 @@
+# Local notes excluded from GitHub
+rule.md
+PROJECT_DEEP_DIVE.md
+
+# Maven and Java build outputs
+spark-java-streaming/target/
+*.class
+*.jar
+
+# Spark runtime data, checkpoints, and Parquet lakehouse
+data/
+derby.log
+metastore_db/
+
+# Python cache and test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Environment and OS files
+.env
+.DS_Store
+Thumbs.db

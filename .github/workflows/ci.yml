@@ -1,0 +1,88 @@
+name: AML Graph Risk Pipeline CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  java-spark-streaming:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Build and test Spark Java streaming module
+        working-directory: spark-java-streaming
+        run: mvn -B clean test package
+
+  python-pyspark-batch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17 for PySpark
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r producer/requirements.txt
+          pip install -r pyspark-batch-graph/requirements.txt
+
+      - name: Lint Python sources with flake8
+        run: flake8 --max-line-length=100 producer pyspark-batch-graph
+
+      - name: Verify producer syntax
+        run: python -m py_compile producer/config.py producer/transaction_simulator.py
+
+      - name: Run PySpark batch and graph unit tests
+        run: pytest -v pyspark-batch-graph/tests
+
+  sql-and-infra-validation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: aml_warehouse
+          POSTGRES_USER: aml_user
+          POSTGRES_PASSWORD: aml_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U aml_user -d aml_warehouse"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose configuration
+        run: docker compose config -q
+
+      - name: Validate PostgreSQL warehouse schema
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          PGPASSWORD=aml_password psql -h 127.0.0.1 -U aml_user -d aml_warehouse -v ON_ERROR_STOP=1 -f docker/postgres/init_warehouse.sql
+          PGPASSWORD=aml_password psql -h 127.0.0.1 -U aml_user -d aml_warehouse -c "\dt"
