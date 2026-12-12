@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main, master]
 
+env:
+  GIT_DEFAULT_HASH: sha256
+
 jobs:
   java-spark-streaming:
     runs-on: ubuntu-latest
